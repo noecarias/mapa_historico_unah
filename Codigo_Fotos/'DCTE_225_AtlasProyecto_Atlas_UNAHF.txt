@@ -1,0 +1,1 @@
+'D:/CTE_225_Atlas/Proyecto_Atlas_UNAH/Fotos_UNAH_CU/' || upper("codigo") || '.jpeg'

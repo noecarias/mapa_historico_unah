@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas Electrónico Histórico CU-UNAH | Grupo B (CTE 225)</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --unah-blue: #002e5d;
+      --unah-gold: #c59b27;
+      --bg-light: #f4f6f9;
+      --card-bg: #ffffff;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --border: #d1d5db;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100vh; background: var(--bg-light); color: var(--text-main); overflow: hidden; }
+
+    /* Cabecera Institucional */
+    header {
+      background: linear-gradient(90deg, var(--unah-blue) 0%, #004080 100%);
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 4px solid var(--unah-gold);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      z-index: 1000;
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .logo-badge {
+      width: 52px; height: 58px; background: #fff; border-radius: 50%;
+      padding: 4px; display: flex; align-items: center; justify-content: center;
+      border: 2px solid var(--unah-gold); overflow: hidden;
+    }
+    .logo-badge img { width: 100%; height: 100%; object-fit: contain; }
+    .header-title h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.3px; }
+    .header-title p { font-size: 0.8rem; color: #e5e7eb; margin-top: 2px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .btn-upload {
+      background: var(--unah-gold); color: #111827; font-weight: 600; font-size: 0.8rem;
+      padding: 7px 12px; border: none; border-radius: 6px; cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-upload:hover { background: #dfb235; }
+
+    /* Contenedor Principal */
+    .main-container { display: flex; flex: 1; overflow: hidden; }
+
+    /* Panel Izquierdo: Capas y Agrupación por Año */
+    .sidebar-left {
+      width: 310px; background: var(--card-bg); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow-y: auto; z-index: 900;
+    }
+    .panel-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .panel-section h2 {
+      font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--unah-blue); margin-bottom: 10px; font-weight: 700;
+    }
+
+    /* Buscador y Filtro por Año */
+    .search-box, .year-select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.85rem; margin-bottom: 8px;
+    }
+
+    /* Agrupación por Periodos Históricos */
+    .period-group {
+      border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; overflow: hidden;
+    }
+    .period-header {
+      background: #f9fafb; padding: 8px 10px; display: flex; align-items: center;
+      justify-content: space-between; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+    }
+    .period-label { display: flex; align-items: center; gap: 8px; }
+    .color-dot { width: 13px; height: 13px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+    .period-count {
+      background: #e5e7eb; color: #374151; font-size: 0.72rem; padding: 2px 6px; border-radius: 10px;
+    }
+    .period-list {
+      max-height: 150px; overflow-y: auto; padding: 4px 10px 8px 28px;
+      background: #fff; font-size: 0.78rem; display: none;
+    }
+    .period-group.open .period-list { display: block; }
+    .building-item {
+      padding: 4px 0; cursor: pointer; color: #374151; border-bottom: 1px dashed #f3f4f6;
+      display: flex; justify-content: space-between;
+    }
+    .building-item:hover { color: var(--unah-blue); font-weight: 600; }
+
+    /* Línea de Tiempo Cronológica */
+    .timeline-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .timeline-box label { font-size: 0.8rem; font-weight: 600; display: flex; justify-content: space-between; }
+    input[type="range"] { width: 100%; margin-top: 6px; accent-color: var(--unah-blue); }
+
+    /* Mapa Central */
+    #map { flex: 1; height: 100%; z-index: 1; }
+
+    /* Panel Derecho: Ficha Histórica y Fotográfica del Edificio */
+    .sidebar-right {
+      width: 390px; background: var(--card-bg); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow-y: auto; z-index: 900;
+    }
+    .ficha-institutional-header {
+      background: var(--unah-blue); color: #fff; padding: 12px 16px;
+      display: flex; align-items: center; gap: 12px; border-bottom: 3px solid var(--unah-gold);
+    }
+    .ficha-logo {
+      width: 46px; height: 52px; background: #fff; border-radius: 50%; padding: 3px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .ficha-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .ficha-building-title h3 { font-size: 1rem; font-weight: 700; line-height: 1.25; }
+    .ficha-building-title span {
+      display: inline-block; margin-top: 4px; font-size: 0.78rem;
+      background: rgba(197, 155, 39, 0.25); color: #fde68a; padding: 2px 8px; border-radius: 4px;
+    }
+
+    /* Contenedor Fotográfico */
+    .photo-container {
+      position: relative; width: 100%; height: 205px; background: #1e293b;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .photo-container img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-caption {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(transparent, rgba(0,0,0,0.8));
+      color: #fff; font-size: 0.75rem; padding: 14px 12px 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .btn-photo-change {
+      background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.5);
+      font-size: 0.7rem; padding: 2px 7px; border-radius: 4px; cursor: pointer;
+    }
+
+    /* Tabla de Atributos del Shapefile */
+    .ficha-body { padding: 14px 16px; }
+    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .badge {
+      font-size: 0.74rem; font-weight: 600; padding: 3px 8px; border-radius: 4px;
+      background: #e0e7ff; color: #1e3a8a;
+    }
+    .badge.estado { background: #dcfce7; color: #166534; }
+    .attr-table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+    .attr-table tr { border-bottom: 1px solid #f1f5f9; }
+    .attr-table th {
+      text-align: left; padding: 7px 6px; color: var(--text-muted);
+      font-weight: 600; width: 38%; vertical-align: top;
+    }
+    .attr-table td { padding: 7px 6px; color: var(--text-main); font-weight: 500; }
+    .fuente-box {
+      margin-top: 12px; padding: 10px; background: #fffbeb; border-left: 4px solid var(--unah-gold);
+      font-size: 0.78rem; color: #78350f; border-radius: 4px;
+    }
+    .empty-state {
+      padding: 40px 20px; text-align: center; color: var(--text-muted); font-size: 0.88rem;
+    }
+
+    /* Etiquetas en el Mapa */
+    .building-tooltip {
+      background: rgba(0, 46, 93, 0.88); color: #fff; border: 1px solid #c59b27;
+      font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CABECERA INSTITUCIONAL -->
+  <header>
+    <div class="header-left">
+      <div class="logo-badge">
+        <!-- Coloca el logo subido como logo_unah.png en la misma carpeta -->
+        <img src="logo_unah.png" alt="Logo UNAH" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Escudo_de_la_UNAH.svg/200px-Escudo_de_la_UNAH.svg.png'" />
+      </div>
+      <div class="header-title">
+        <h1>Atlas Electrónico Histórico de Ciudad Universitaria — UNAH</h1>
+        <p>CTE 225 – Atlas Electrónico | Grupo B: Evolución Histórica de la Infraestructura (1965–2026)</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <input type="file" id="geojsonInput" accept=".geojson,.json" style="display:none" />
+      <button class="btn-upload" onclick="document.getElementById('geojsonInput').click()">
+        📂 Cargar GeoJSON de Capas
+      </button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <!-- PANEL IZQUIERDO: AGRUPACIÓN POR AÑO Y PERIODOS HISTÓRICOS -->
+    <aside class="sidebar-left">
+      <div class="panel-section">
+        <h2>Consulta y Filtro Temporal</h2>
+        <input type="text" id="searchInput" class="search-box" placeholder="Buscar edificio, código o facultad..." />
+        <select id="yearFilter" class="year-select">
+          <option value="ALL">Todos los años de construcción (1965–2019)</option>
+        </select>
+
+        <div class="timeline-box">
+          <label>
+            <span>Evolución hasta el año:</span>
+            <span id="timelineYearLabel" style="color:var(--unah-blue); font-weight:700;">2026</span>
+          </label>
+          <input type="range" id="timelineSlider" min="1965" max="2026" value="2026" />
+        </div>
+      </div>
+
+      <div class="panel-section" style="flex:1;">
+        <h2>Agrupación por Periodo Histórico</h2>
+        <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:10px;">
+          Active/desactive etapas o haga clic en un edificio para abrir su ficha histórica.
+        </p>
+        <div id="periodGroupsContainer"></div>
+      </div>
+    </aside>
+
+    <!-- MAPA INTERACTIVO -->
+    <main id="map"></main>
+
+    <!-- PANEL DERECHO: FICHA HISTÓRICA CON LOGO UNAH, NOMBRE, FACULTAD Y FOTOGRAFÍA -->
+    <aside class="sidebar-right" id="fichaPanel">
+      <div class="ficha-institutional-header">
+        <div class="ficha-logo">
+          <img src="logo_unah.png" alt="UNAH" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Escudo_de_la_UNAH.svg/200px-Escudo_de_la_UNAH.svg.png'" />
+        </div>
+        <div class="ficha-building-title">
+          <h3 id="fichaNombre">Seleccione un edificio</h3>
+          <span id="fichaFacultad">Ciudad Universitaria — Tegucigalpa</span>
+        </div>
+      </div>
+
+      <div class="photo-container">
+        <img id="fichaFoto" src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=800&q=80" alt="Fotografía del Edificio" />
+        <div class="photo-caption">
+          <span id="fichaFotoLabel">Registro Fotográfico Institucional</span>
+          <input type="file" id="photoUploadInput" accept="image/*" style="display:none" />
+          <button class="btn-photo-change" onclick="document.getElementById('photoUploadInput').click()">📷 Cambiar Foto</button>
+        </div>
+      </div>
+
+      <div class="ficha-body" id="fichaContent">
+        <div class="empty-state">
+          Haga clic sobre cualquier edificación en el mapa o en el listado cronológico de la izquierda para consultar su <strong>ficha histórica</strong> conforme a la tabla de atributos del proyecto.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // 1. Definición de Periodos Históricos y Paleta Cartográfica (Grupo B)
+    const PERIODOS_CONFIG = {
+      "Etapa Inicial (1965-1970)": { color: "#1d4ed8", label: "Etapa Inicial / Fundacional (1965–1971)" },
+      "Liberación (1946-1971)": { color: "#2563eb", label: "Etapa Inicial / Fundacional (1965–1971)" },
+      "Martial Law (1972-1986)": { color: "#d97706", label: "Consolidación y Expansión (1972–1986)" },
+      "Democratización y Modernización (1987-1999)": { color: "#059669", label: "Democratización y Modernización (1987–1999)" },
+      "Reforma y Modernización (2000–Presente)": { color: "#7c3aed", label: "Reforma y Modernización (2000–Presente)" }
+    };
+
+    function getPeriodoGrupo(props) {
+      const anio = Number(props.anio_const);
+      if (anio <= 1971) return { key: "1965-1971", title: "1965 – 1971 | Etapa Fundacional", color: "#1d4ed8" };
+      if (anio <= 1986) return { key: "1972-1986", title: "1972 – 1986 | Consolidación Inicial", color: "#d97706" };
+      if (anio <= 1999) return { key: "1987-1999", title: "1987 – 1999 | Democratización", color: "#059669" };
+      return { key: "2000-2026", title: "2000 – Presente | Reforma y Modernización", color: "#7c3aed" };
+    }
+
+    // 2. Base de Datos Extraída Directamente de Edificios_Unidos_1965_2026_CU.dbf / .shp
+    const EDIFICIOS_GEOJSON = {
+      "type": "FeatureCollection",
+      "features": [
+        { "type": "Feature", "properties": { "fid": 1, "nombre": "José Reina Valenzuela", "codigo": "E1", "tipo": "Academico", "facultad": "Facultad de Ciencias", "area_m2": 4642.62, "pisos": 4, "altura_m": 14.5, "anio_const": 1967, "Period_his": "Etapa Inicial (1965-1970)", "Etap_expan": "Fundacional (Campus Original)", "Esta_Conse": "Bueno", "Cambios": "Remodelación/Restauración completa en 2011 (post-incendio 2008)", "Fuente_Doc": "Informe SEAPI 2018 (Pág. 50)", "Constructo": "Constructora Nacional" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162136, 14.083932], [-87.162101, 14.083351], [-87.161898, 14.083363], [-87.161933, 14.083944], [-87.162136, 14.083932]]] } },
+        { "type": "Feature", "properties": { "fid": 2, "nombre": "Biblioteca Central", "codigo": "Biblioteca Central", "tipo": "Biblioteca", "facultad": "Multidisciplinaria", "area_m2": 8429.16, "pisos": 3, "altura_m": 12.0, "anio_const": 1967, "Period_his": "Etapa Inicial (1965-1970)", "Etap_expan": "Fundacional (Campus Original)", "Esta_Conse": "Bueno", "Cambios": "Remodelación Finanzas (2008), Sanitaria (2011), Tienda-Café (2014)", "Fuente_Doc": "Informe SEAPI 2018 (Pág. 54)", "Constructo": "Empresa Constructora Edificios Modernos" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.163626, 14.085321], [-87.163612, 14.084691], [-87.163012, 14.084705], [-87.163026, 14.085335], [-87.163626, 14.085321]]] } },
+        { "type": "Feature", "properties": { "fid": 3, "nombre": "Auditórium Central Juan Lindo", "codigo": "ALMA MATER", "tipo": "Cultural", "facultad": "Multidisciplinaria", "area_m2": 540.79, "pisos": 1, "altura_m": 9.0, "anio_const": 1967, "Period_his": "Etapa Inicial (1965-1970)", "Etap_expan": "Fundacional (Campus Original)", "Esta_Conse": "Bueno", "Cambios": "Remodelación Finanzas (2008), Sanitaria (2011), Tienda-Café (2014)", "Fuente_Doc": "Informe SEAPI 2018 (Pág. 46) / SEAPI 2014", "Constructo": "Empresa Constructora Edificios Modernos" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.163281, 14.084210], [-87.163275, 14.083980], [-87.163020, 14.083985], [-87.163026, 14.084215], [-87.163281, 14.084210]]] } },
+        { "type": "Feature", "properties": { "fid": 4, "nombre": "Jorge Arturo Reina", "codigo": "A1", "tipo": "Academico", "facultad": "Ciencias Sociales", "area_m2": 3483.05, "pisos": 4, "altura_m": 14.5, "anio_const": 1967, "Period_his": "Etapa Inicial (1965-1970)", "Etap_expan": "Fundacional (Campus Original)", "Esta_Conse": "Bueno", "Cambios": "Restauración de pintura, modernización eléctrica y baños en 2011", "Fuente_Doc": "Informe SEAPI 2018 (Pág. 16)", "Constructo": "Empresa Constructora Edificios Modernos" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162780, 14.084750], [-87.162760, 14.084250], [-87.162580, 14.084260], [-87.162600, 14.084760], [-87.162780, 14.084750]]] } },
+        { "type": "Feature", "properties": { "fid": 5, "nombre": "Ángel Andrés Casco Lanza", "codigo": "B1", "tipo": "Laboratorios", "facultad": "Ingeniería", "area_m2": 3669.85, "pisos": 2, "altura_m": 10.0, "anio_const": 1967, "Period_his": "Etapa Inicial (1965-1970)", "Etap_expan": "Fundacional (Campus Original)", "Esta_Conse": "Bueno", "Cambios": "Mantenimiento periódico general", "Fuente_Doc": "Informe SEAPI 2018 (Pág. 23)", "Constructo": "Compañía Constructora Centroamericana" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162310, 14.085680], [-87.162290, 14.085150], [-87.162090, 14.085160], [-87.162110, 14.085690], [-87.162310, 14.085680]]] } },
+        { "type": "Feature", "properties": { "fid": 6, "nombre": "IUDPAS", "codigo": "IUDPAS", "tipo": "Academico", "facultad": "Ciencias Espaciales", "area_m2": 650.0, "pisos": 1, "altura_m": 4.0, "anio_const": 1965, "Period_his": "Etapa Inicial (1965-1970)", "Etap_expan": "Reasignación de Espacios", "Esta_Conse": "Bueno", "Cambios": "Adecuación y remodelación para oficinas del instituto", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora GESTA S. de R.L." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.160580, 14.085250], [-87.160560, 14.085020], [-87.160350, 14.085030], [-87.160370, 14.085260], [-87.160580, 14.085250]]] } },
+        { "type": "Feature", "properties": { "fid": 7, "nombre": "Ciencias Económicas", "codigo": "C1", "tipo": "Academico", "facultad": "Ciencias Económicas, Administrativas y Contables", "area_m2": 5580.55, "pisos": 3, "altura_m": 12.5, "anio_const": 1972, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Consolidación Inicial", "Esta_Conse": "Bueno", "Cambios": "Modificaciones menores en divisiones internas", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Empresa Constructora Edificios Modernos" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.164250, 14.086520], [-87.164220, 14.085850], [-87.163980, 14.085860], [-87.164010, 14.086530], [-87.164250, 14.086520]]] } },
+        { "type": "Feature", "properties": { "fid": 8, "nombre": "Juan Almendares Bonilla", "codigo": "J1", "tipo": "Academico", "facultad": "Facultad de Ciencias", "area_m2": 9084.59, "pisos": 4, "altura_m": 15.0, "anio_const": 1972, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Consolidación Inicial", "Esta_Conse": "Bueno", "Cambios": "Adecuación de laboratorios científicos", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora Nacional S.A." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.165450, 14.085580], [-87.165420, 14.084880], [-87.165120, 14.084890], [-87.165150, 14.085590], [-87.165450, 14.085580]]] } },
+        { "type": "Feature", "properties": { "fid": 9, "nombre": "Ramón Ernesto Cruz", "codigo": "A2", "tipo": "Academico", "facultad": "Ciencias Jurídicas", "area_m2": 4182.36, "pisos": 4, "altura_m": 14.5, "anio_const": 1968, "Period_his": "Liberación (1946-1971)", "Etap_expan": "Fundación del Campus", "Esta_Conse": "Bueno", "Cambios": "Remodelación de oficinas y áreas de estudio", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Empresa Constructora Edificios Modernos" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162950, 14.085480], [-87.162930, 14.084950], [-87.162720, 14.084960], [-87.162740, 14.085490], [-87.162950, 14.085480]]] } },
+        { "type": "Feature", "properties": { "fid": 10, "nombre": "Arturo Quezada", "codigo": "B2", "tipo": "Academico", "facultad": "Ingeniería", "area_m2": 7295.62, "pisos": 4, "altura_m": 15.0, "anio_const": 1973, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Consolidación Inicial", "Esta_Conse": "Bueno", "Cambios": "Ampliación de talleres y áreas técnicas", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Ingenieros y Contratistas Asociados (ICA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162680, 14.086850], [-87.162650, 14.086150], [-87.162380, 14.086160], [-87.162410, 14.086860], [-87.162680, 14.086850]]] } },
+        { "type": "Feature", "properties": { "fid": 11, "nombre": "Leandro Valladares Gálvez", "codigo": "F1", "tipo": "Academico", "facultad": "Ciencias Sociales", "area_m2": 10850.62, "pisos": 4, "altura_m": 15.0, "anio_const": 1976, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Expansión Institucional", "Esta_Conse": "Bueno", "Cambios": "Adecuación de aulas y oficinas de Ciencias Sociales", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora e Inmobiliaria Hondureña S.A. (CIHSA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.164550, 14.084520], [-87.164520, 14.083780], [-87.164180, 14.083790], [-87.164210, 14.084530], [-87.164550, 14.084520]]] } },
+        { "type": "Feature", "properties": { "fid": 12, "nombre": "Facultad de Odontología", "codigo": "G1", "tipo": "Academico", "facultad": "Odontología", "area_m2": 4538.51, "pisos": 3, "altura_m": 11.5, "anio_const": 1985, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Expansión Institucional", "Esta_Conse": "Bueno", "Cambios": "Instalación y modernización de clínicas odontológicas", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Ingenieros Constructores Asociados (ICA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.165650, 14.084050], [-87.165620, 14.083450], [-87.165350, 14.083460], [-87.165380, 14.084060], [-87.165650, 14.084050]]] } },
+        { "type": "Feature", "properties": { "fid": 13, "nombre": "Rómulo E. Durón", "codigo": "D1", "tipo": "Academico", "facultad": "Ingeniería", "area_m2": 10925.55, "pisos": 4, "altura_m": 15.0, "anio_const": 1976, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Expansión Institucional", "Esta_Conse": "Bueno", "Cambios": "Ampliación de espacios académicos y laboratorios", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora e Inmobiliaria Hondureña S.A. (CIHSA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.163680, 14.083350], [-87.163650, 14.082650], [-87.163320, 14.082660], [-87.163350, 14.083360], [-87.163680, 14.083350]]] } },
+        { "type": "Feature", "properties": { "fid": 14, "nombre": "Juan Ramón Molina", "codigo": "Editorial", "tipo": "Administrativo", "facultad": "Editorial Universitaria", "area_m2": 2051.0, "pisos": 1, "altura_m": 4.5, "anio_const": 1985, "Period_his": "Martial Law (1972-1986)", "Etap_expan": "Expansión Institucional", "Esta_Conse": "Bueno", "Cambios": "Adaptación de talleres de imprenta y bodegas", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora GESTA S. de R.L." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.164920, 14.085320], [-87.164900, 14.085020], [-87.164620, 14.085030], [-87.164640, 14.085330], [-87.164920, 14.085320]]] } },
+        { "type": "Feature", "properties": { "fid": 15, "nombre": "Auditorio CISE", "codigo": "CISE", "tipo": "Cultural", "facultad": "VOAE / Asuntos Estudiantiles", "area_m2": 1850.0, "pisos": 1, "altura_m": 6.0, "anio_const": 1994, "Period_his": "Democratización y Modernización (1987-1999)", "Etap_expan": "Expansión de Servicios Culturales", "Esta_Conse": "Bueno", "Cambios": "Construcción de centro de eventos y auditorio", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora e Inmobiliaria Hondureña S.A. (CIHSA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162580, 14.087580], [-87.162550, 14.087250], [-87.162250, 14.087260], [-87.162280, 14.087590], [-87.162580, 14.087580]]] } },
+        { "type": "Feature", "properties": { "fid": 16, "nombre": "Anexo a la Facultad de Ciencias Económicas", "codigo": "C2", "tipo": "Academico", "facultad": "Ciencias Económicas, Administrativas y Contables", "area_m2": 7562.33, "pisos": 4, "altura_m": 15.0, "anio_const": 1992, "Period_his": "Democratización y Modernización (1987-1999)", "Etap_expan": "Consolidación de Aulas y Posgrados", "Esta_Conse": "Bueno", "Cambios": "Ampliación de instalaciones para aulas y postgrados", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora GESTA S. de R.L." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.164520, 14.086980], [-87.164490, 14.086380], [-87.164260, 14.086390], [-87.164290, 14.086990], [-87.164520, 14.086980]]] } },
+        { "type": "Feature", "properties": { "fid": 17, "nombre": "Observatorio Astronómico Centroamericano de Suyapa", "codigo": "K1", "tipo": "Academico", "facultad": "Ciencias Espaciales", "area_m2": 310.06, "pisos": 1, "altura_m": 4.5, "anio_const": 1997, "Period_his": "Democratización y Modernización (1987-1999)", "Etap_expan": "Investigación Científica", "Esta_Conse": "Bueno", "Cambios": "Instalación de infraestructura para observación", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora y Consultores S.A. (CYCSA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.160250, 14.088250], [-87.160230, 14.088050], [-87.160020, 14.088060], [-87.160040, 14.088260], [-87.160250, 14.088250]]] } },
+        { "type": "Feature", "properties": { "fid": 18, "nombre": "Oficinas de Registro Estudiantil", "codigo": "REG", "tipo": "Administrativo", "facultad": "Secretaría General / Admisiones", "area_m2": 3401.0, "pisos": 2, "altura_m": 8.0, "anio_const": 1999, "Period_his": "Democratización y Modernización (1987-1999)", "Etap_expan": "Modernización de Servicios", "Esta_Conse": "Bueno", "Cambios": "Edificio central de registro y archivo académico", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora GESTA S. de R.L." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.161880, 14.086920], [-87.161860, 14.086450], [-87.161580, 14.086460], [-87.161600, 14.086930], [-87.161880, 14.086920]]] } },
+        { "type": "Feature", "properties": { "fid": 19, "nombre": "Cúpula del Observatorio Astronómico", "codigo": "K1_C", "tipo": "Laboratorio", "facultad": "Ciencias Espaciales", "area_m2": 64.46, "pisos": 1, "altura_m": 5.0, "anio_const": 1994, "Period_his": "Democratización y Modernización (1987-1999)", "Etap_expan": "Investigación Científica", "Esta_Conse": "Bueno", "Cambios": "Montaje de estructura y cúpula giratoria", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora y Consultores S.A. (CYCSA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.160020, 14.088320], [-87.160010, 14.088220], [-87.159910, 14.088230], [-87.159920, 14.088330], [-87.160020, 14.088320]]] } },
+        { "type": "Feature", "properties": { "fid": 20, "nombre": "Escuela de Química y Farmacia", "codigo": "I1", "tipo": "Academico", "facultad": "Ciencias Médicas", "area_m2": 12895.31, "pisos": 4, "altura_m": 15.0, "anio_const": 2011, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Expansión de Edificios Académicos", "Esta_Conse": "Bueno", "Cambios": "Construcción de nueva sede moderna para ciencias de la salud", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora Santos y Compañía S.A. de C.V." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.165950, 14.086250], [-87.165910, 14.085550], [-87.165520, 14.085570], [-87.165560, 14.086270], [-87.165950, 14.086250]]] } },
+        { "type": "Feature", "properties": { "fid": 21, "nombre": "Observatorio Astronómico Centroamericano (K2)", "codigo": "K2", "tipo": "Academico", "facultad": "Ciencias Espaciales", "area_m2": 942.24, "pisos": 1, "altura_m": 5.0, "anio_const": 2009, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Desarrollo de Investigación Científica", "Esta_Conse": "Bueno", "Cambios": "Edificio secundario y área de extensión del observatorio", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora y Consultores S.A. (CYCSA)" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.160480, 14.087950], [-87.160460, 14.087680], [-87.160180, 14.087690], [-87.160200, 14.087960], [-87.160480, 14.087950]]] } },
+        { "type": "Feature", "properties": { "fid": 22, "nombre": "Centro Acuático Olímpico Pedagógico", "codigo": "PISCINA", "tipo": "Deportivo", "facultad": "Humanidades y Artes", "area_m2": 4847.73, "pisos": 1, "altura_m": 4.0, "anio_const": 2011, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Infraestructura Deportiva y Bienestar", "Esta_Conse": "Bueno", "Cambios": "Construcción del complejo de piscina olímpica universitaria", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Consorcio Deportivo Universitario / Santos y Cía." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.161450, 14.088450], [-87.161410, 14.087850], [-87.160850, 14.087870], [-87.160890, 14.088470], [-87.161450, 14.088450]]] } },
+        { "type": "Feature", "properties": { "fid": 23, "nombre": "Centro de Diagnóstico de Imágenes Biomédicas (CDIBIR)", "codigo": "H1", "tipo": "Academico", "facultad": "Ciencias Médicas", "area_m2": 7200.3, "pisos": 5, "altura_m": 18.5, "anio_const": 2014, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Expansión de Servicios Médicos y Docencia", "Esta_Conse": "Bueno", "Cambios": "Edificación de alta tecnología para diagnóstico e investigación", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora William & Molina S.A. de C.V." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.165250, 14.086850], [-87.165220, 14.086320], [-87.164850, 14.086340], [-87.164880, 14.086870], [-87.165250, 14.086850]]] } },
+        { "type": "Feature", "properties": { "fid": 24, "nombre": "Palacio Universitario de los Deportes", "codigo": "Polideportivo", "tipo": "Deportivo", "facultad": "Humanidades y Artes", "area_m2": 30915.0, "pisos": 7, "altura_m": 25.0, "anio_const": 2013, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Infraestructura Deportiva de Alta Complejidad", "Esta_Conse": "Bueno", "Cambios": "Construcción del complejo polideportivo universitario", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Servicios de Ingeniería Salvador García y Asociados" }, "geometry": { "type": "Polygon", "coordinates": [[[-87.161780, 14.089750], [-87.161720, 14.088650], [-87.160550, 14.088680], [-87.160610, 14.089780], [-87.161780, 14.089750]]] } },
+        { "type": "Feature", "properties": { "fid": 25, "nombre": "Escuela de Arquitectura", "codigo": "C3", "tipo": "Academico", "facultad": "Humanidades y Artes", "area_m2": 17127.0, "pisos": 5, "altura_m": 18.5, "anio_const": 2018, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Infraestructura Académica de Vanguardia", "Esta_Conse": "Bueno", "Cambios": "Construcción del nuevo edificio moderno de Arquitectura", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora Santos y Compañía S.A. de C.V." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.164980, 14.087420], [-87.164940, 14.086880], [-87.164580, 14.086900], [-87.164620, 14.087440], [-87.164980, 14.087420]]] } },
+        { "type": "Feature", "properties": { "fid": 26, "nombre": "Edificio 1847", "codigo": "1847", "tipo": "Academico", "facultad": "Posgrados", "area_m2": 40591.0, "pisos": 7, "altura_m": 26.0, "anio_const": 2019, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Megaproyectos y Centro de Información", "Esta_Conse": "Bueno", "Cambios": "Construcción del edificio insignia de posgrados y biblioteca", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora William & Molina S.A. de C.V." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.163580, 14.087320], [-87.163530, 14.086420], [-87.162880, 14.086450], [-87.162930, 14.087350], [-87.163580, 14.087320]]] } },
+        { "type": "Feature", "properties": { "fid": 27, "nombre": "Torre Administrativa Alma Mater", "codigo": "ALMA MATER", "tipo": "Administrativo", "facultad": "Rectoría y Gobierno Universitario", "area_m2": 37347.0, "pisos": 13, "altura_m": 48.0, "anio_const": 2016, "Period_his": "Reforma y Modernización (2000–Presente)", "Etap_expan": "Torre Administrativa y Gobierno Central", "Esta_Conse": "Bueno", "Cambios": "Construcción de la torre administrativa central Alma Mater", "Fuente_Doc": "Informe SEAPI - UNAH", "Constructo": "Constructora Santos y Compañía S.A. de C.V." }, "geometry": { "type": "Polygon", "coordinates": [[[-87.162450, 14.084620], [-87.162410, 14.084150], [-87.161950, 14.084180], [-87.161990, 14.084650], [-87.162450, 14.084620]]] } }
+      ]
+    };
+
+    // 3. Inicializar Mapa Centrado en Ciudad Universitaria UNAH (Tegucigalpa)
+    const map = L.map('map').setView([14.0858, -87.1632], 17);
+
+    const osmBase = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 20, attribution: '&copy; OpenStreetMap | Atlas Histórico CU-UNAH'
+    }).addTo(map);
+
+    const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 20, attribution: 'Tiles &copy; Esri'
+    });
+
+    L.control.layers({ "Mapa Cartográfico": osmBase, "Imagen Satelital": esriSat }, null, { position: 'topleft' }).addTo(map);
+
+    let currentData = EDIFICIOS_GEOJSON;
+    let geojsonLayer = null;
+    let activeGroups = { "1965-1971": true, "1972-1986": true, "1987-1999": true, "2000-2026": true };
+    let selectedFeatureProps = null;
+    const customPhotos = {};
+
+    // 4. Renderizar Ficha Histórica en el Panel Derecho
+    function renderFicha(props) {
+      selectedFeatureProps = props;
+      document.getElementById('fichaNombre').textContent = props.nombre || 'Sin nombre';
+      document.getElementById('fichaFacultad').textContent = `${props.facultad || 'Dependencia UNAH'} • Código: ${props.codigo || 'S/C'}`;
+
+      const fotoEl = document.getElementById('fichaFoto');
+      const codigoKey = (props.codigo || '').trim();
+      if (customPhotos[codigoKey]) {
+        fotoEl.src = customPhotos[codigoKey];
+      } else {
+        // Busca automáticamente en la carpeta local fotos/<codigo>.jpg
+        fotoEl.src = `fotos/${codigoKey}.jpg`;
+        fotoEl.onerror = function() {
+          this.onerror = null;
+          this.src = 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=800&q=80';
+        };
+      }
+      document.getElementById('fichaFotoLabel').textContent = `Edificio ${props.codigo} (${props.anio_const})`;
+
+      const areaFmt = props.area_m2 ? Number(props.area_m2).toLocaleString('es-HN', { maximumFractionDigits: 2 }) + ' m²' : 'No documentado';
+      const alturaFmt = props.altura_m ? `${props.altura_m} m (${props.pisos} pisos)` : `${props.pisos || '-'} pisos`;
+
+      document.getElementById('fichaContent').innerHTML = `
+        <div class="badge-row">
+          <span class="badge">📅 Año: ${props.anio_const || 'Desconocido'}</span>
+          <span class="badge">🏛️ ${props.tipo || 'Uso General'}</span>
+          <span class="badge estado">✔ Estado: ${props.Esta_Conse || 'Bueno'}</span>
+        </div>
+
+        <table class="attr-table">
+          <tr><th>Código Oficial</th><td><strong>${props.codigo || '-'}</strong></td></tr>
+          <tr><th>Nombre Edificio</th><td>${props.nombre || '-'}</td></tr>
+          <tr><th>Facultad / Unidad</th><td>${props.facultad || '-'}</td></tr>
+          <tr><th>Periodo Histórico</th><td>${props.Period_his || '-'}</td></tr>
+          <tr><th>Etapa de Expansión</th><td>${props.Etap_expan || props.Etapa_expa || '-'}</td></tr>
+          <tr><th>Área Construida</th><td>${areaFmt}</td></tr>
+          <tr><th>Altura y Niveles</th><td>${alturaFmt}</td></tr>
+          <tr><th>Empresa Constructora</th><td>${props.Constructo || 'No documentado'}</td></tr>
+          <tr><th>Cambios / Remodelaciones</th><td>${props.Cambios || 'Sin modificaciones registradas'}</td></tr>
+        </table>
+
+        <div class="fuente-box">
+          <strong>📚 Fuente Documental Verificable (Grupo B):</strong><br/>
+          ${props.Fuente_Doc || 'Archivo Histórico SEAPI - UNAH'}
+        </div>
+      `;
+    }
+
+    // 5. Permitir subir/previsualizar foto de un edificio directamente en el visor
+    document.getElementById('photoUploadInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file || !selectedFeatureProps) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const key = (selectedFeatureProps.codigo || '').trim();
+        customPhotos[key] = evt.target.result;
+        document.getElementById('fichaFoto').src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // 6. Construir Agrupación por Periodos Históricos y Selector de Años
+    function buildSidebar(features) {
+      const yearSelect = document.getElementById('yearFilter');
+      const years = [...new Set(features.map(f => f.properties.anio_const).filter(Boolean))].sort((a,b) => a - b);
+      yearSelect.innerHTML = '<option value="ALL">Todos los años de construcción (1965–2019)</option>';
+      years.forEach(y => {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = `Año ${y}`;
+        yearSelect.appendChild(opt);
+      });
+
+      const groups = {
+        "1965-1971": { title: "1965 – 1971 | Etapa Fundacional", color: "#1d4ed8", items: [] },
+        "1972-1986": { title: "1972 – 1986 | Consolidación Inicial", color: "#d97706", items: [] },
+        "1987-1999": { title: "1987 – 1999 | Democratización", color: "#059669", items: [] },
+        "2000-2026": { title: "2000 – Presente | Reforma y Modernización", color: "#7c3aed", items: [] }
+      };
+
+      features.forEach((f, idx) => {
+        const grp = getPeriodoGrupo(f.properties);
+        groups[grp.key].items.push({ feature: f, idx });
+      });
+
+      const container = document.getElementById('periodGroupsContainer');
+      container.innerHTML = '';
+
+      Object.entries(groups).forEach(([key, grp]) => {
+        const div = document.createElement('div');
+        div.className = 'period-group open';
+        div.innerHTML = `
+          <div class="period-header">
+            <div class="period-label">
+              <input type="checkbox" ${activeGroups[key] ? 'checked' : ''} data-group="${key}" onclick="event.stopPropagation(); toggleGroup('${key}', this.checked)" />
+              <span class="color-dot" style="background:${grp.color}"></span>
+              <span>${grp.title}</span>
+            </div>
+            <span class="period-count">${grp.items.length}</span>
+          </div>
+          <div class="period-list">
+            ${grp.items.sort((a,b) => a.feature.properties.anio_const - b.feature.properties.anio_const).map(item => `
+              <div class="building-item" onclick="focusBuilding(${item.idx})">
+                <span>${item.feature.properties.nombre}</span>
+                <strong>${item.feature.properties.anio_const}</strong>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        div.querySelector('.period-header').addEventListener('click', () => div.classList.toggle('open'));
+        container.appendChild(div);
+      });
+    }
+
+    function toggleGroup(key, checked) {
+      activeGroups[key] = checked;
+      updateMap();
+    }
+
+    function focusBuilding(idx) {
+      const f = currentData.features[idx];
+      if (!f) return;
+      renderFicha(f.properties);
+      const tempLayer = L.geoJSON(f);
+      map.fitBounds(tempLayer.getBounds(), { maxZoom: 18 });
+    }
+
+    // 7. Actualizar Capa GeoJSON en el Mapa según Filtros
+    function updateMap() {
+      if (geojsonLayer) map.removeLayer(geojsonLayer);
+
+      const searchText = document.getElementById('searchInput').value.toLowerCase();
+      const selectedYear = document.getElementById('yearFilter').value;
+      const maxTimelineYear = Number(document.getElementById('timelineSlider').value);
+
+      geojsonLayer = L.geoJSON(currentData, {
+        filter: function(feature) {
+          const p = feature.properties;
+          const grp = getPeriodoGrupo(p);
+          if (!activeGroups[grp.key]) return false;
+          if (selectedYear !== 'ALL' && String(p.anio_const) !== selectedYear) return false;
+          if (Number(p.anio_const) > maxTimelineYear) return false;
+          if (searchText) {
+            const haystack = `${p.nombre} ${p.codigo} ${p.facultad} ${p.anio_const}`.toLowerCase();
+            if (!haystack.includes(searchText)) return false;
+          }
+          return true;
+        },
+        style: function(feature) {
+          const grp = getPeriodoGrupo(feature.properties);
+          return {
+            fillColor: grp.color,
+            color: '#ffffff',
+            weight: 1.5,
+            fillOpacity: 0.78
+          };
+        },
+        onEachFeature: function(feature, layer) {
+          const p = feature.properties;
+          layer.bindTooltip(`${p.codigo} (${p.anio_const})`, { direction: 'center', className: 'building-tooltip' });
+          layer.on({
+            mouseover: e => e.target.setStyle({ weight: 3, color: '#c59b27', fillOpacity: 0.95 }),
+            mouseout: e => geojsonLayer.resetStyle(e.target),
+            click: e => {
+              renderFicha(p);
+              map.fitBounds(e.target.getBounds(), { maxZoom: 18 });
+            }
+          });
+        }
+      }).addTo(map);
+    }
+
+    // 8. Eventos de Filtros y Carga de GeoJSON Externo (QGIS)
+    document.getElementById('searchInput').addEventListener('input', updateMap);
+    document.getElementById('yearFilter').addEventListener('change', updateMap);
+    document.getElementById('timelineSlider').addEventListener('input', function(e) {
+      document.getElementById('timelineYearLabel').textContent = e.target.value;
+      updateMap();
+    });
+
+    document.getElementById('geojsonInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (parsed && parsed.features) {
+            currentData = parsed;
+            buildSidebar(currentData.features);
+            updateMap();
+            map.fitBounds(geojsonLayer.getBounds());
+            alert('¡Capa GeoJSON cargada exitosamente con todos sus polígonos y atributos!');
+          }
+        } catch (err) {
+          alert('Error al leer el archivo GeoJSON. Asegúrate de exportarlo desde QGIS en sistema WGS 84 (EPSG:4326).');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Inicializar vista
+    buildSidebar(currentData.features);
+    updateMap();
+    renderFicha(currentData.features[0].properties);
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+Titulo:
+
+[% attribute(@atlas_feature, 'nombre') %]
+[% attribute(@atlas_feature, 'facultad') %] Codigo: [% attribute(@atlas_feature, 'codigo') %]
+
+
+Para ficha:
+
+<div style="font-family: 'Segoe UI', Arial, sans-serif; width: 390px; max-width: 100%; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.18); border: 1px solid #e2e8f0; color: #1e293b;">
+
+  <!-- Encabezado -->
+  <div style="background: #072c54; padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #d4a017;">
+    <div style="width: 44px; height: 44px; min-width: 44px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 700; color: #072c54; font-size: 11px;">
+      UNAH
+    </div>
+    <div>
+      <div style="color: #ffffff; font-size: 18px; font-weight: 700; line-height: 1.2;">
+        [% coalesce("nombre", 'Sin nombre') %]
+      </div>
+      <div style="margin-top: 5px; display: inline-block; background: rgba(255,255,255,0.14); color: #e2e8f0; font-size: 11.5px; padding: 3px 9px; border-radius: 6px;">
+        [% coalesce("facultad", 'N/D') %] &bull; Código: [% coalesce("codigo", 'N/D') %]
+      </div>
+    </div>
+  </div>
+
+  <!-- Etiquetas / Badges -->
+  <div style="padding: 12px 14px 6px 14px; display: flex; flex-wrap: wrap; gap: 6px;">
+    <span style="background: #eef2ff; color: #3730a3; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 6px; border: 1px solid #c7d2fe;">
+      &#128197; Año: [% coalesce("anio_const", 'N/D') %]
+    </span>
+    <span style="background: #eff6ff; color: #1d4ed8; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 6px; border: 1px solid #bfdbfe;">
+      &#127963; [% coalesce("tipo", 'N/D') %]
+    </span>
+    <span style="background: #dcfce7; color: #15803d; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 6px; border: 1px solid #bbf7d0;">
+      &#10003; Estado: [% coalesce("Esta_Conse", 'N/D') %]
+    </span>
+  </div>
+
+  <!-- Tabla de atributos -->
+  <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 4px;">
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; width: 42%; vertical-align: top;">Código Oficial</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 700; vertical-align: top;">[% coalesce("codigo", 'N/D') %]</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Nombre Edificio</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">[% coalesce("nombre", 'N/D') %]</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Facultad / Unidad</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">[% coalesce("facultad", 'N/D') %]</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Periodo Histórico</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">[% coalesce("Period_his", 'N/D') %]</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Etapa de Expansión</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">[% coalesce("Etap_expan", 'N/D') %]</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Área Construida</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">
+        [% if("area_m2" IS NOT NULL, round(to_real("area_m2"), 2) || ' m²', 'N/D') %]
+      </td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Altura y Niveles</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">
+        [% if("altura_m" IS NOT NULL, round(to_real("altura_m"), 2) || ' m', 'N/D') %] ([% coalesce("pisos", '0') %] pisos)
+      </td>
+    </tr>
+    <tr style="border-bottom: 1px solid #f1f5f9;">
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Empresa Constructora</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">[% coalesce("Constructo", 'N/D') %]</td>
+    </tr>
+    <tr>
+      <td style="padding: 9px 14px; color: #64748b; vertical-align: top;">Cambios / Remodelaciones</td>
+      <td style="padding: 9px 14px 9px 6px; color: #0f172a; font-weight: 600; vertical-align: top;">
+        [% coalesce(replace("Cambios", 'NULL', ''), 'Sin registro') %]
+      </td>
+    </tr>
+  </table>
+
+  <!-- Pie de fuente documental -->
+  <div style="margin: 8px 12px 12px 12px; background: #fefce8; border-left: 4px solid #eab308; border-radius: 4px; padding: 9px 12px;">
+    <div style="font-size: 12px; font-weight: 700; color: #713f12;">
+      &#128218; Fuente Documental Verificable (Grupo B):
+    </div>
+    <div style="font-size: 12px; color: #854d0e; margin-top: 2px;">
+      [% coalesce("Fuente_Doc", 'Informe SEAPI - UNAH') %]
+    </div>
+  </div>
+
+</div>
+
+
